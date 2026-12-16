@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Git hook after every commit: adds the commit to the overview file named in .living-docs (index=…).
+# Never fails a commit, only reports.
+TOOLS="$(cd "$(dirname "$(readlink "$0" 2>/dev/null || echo "$0")")" && pwd)"
+[ -n "${LIVING_DOCS_TOOLS:-}" ] && TOOLS="$LIVING_DOCS_TOOLS"
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+CFG="$ROOT/.living-docs"
+[ -f "$CFG" ] || exit 0
+INDEX="$(sed -n 's/^index=//p' "$CFG" | head -1)"
+NAME="$(sed -n 's/^name=//p' "$CFG" | head -1)"
+[ -n "$INDEX" ] || exit 0
+INDEX="${INDEX/#\~/$HOME}"
+if [ -f "$INDEX" ]; then
+  python3 "$TOOLS/chronicle.py" "$INDEX" "${NAME:-$(basename "$ROOT")}" "$(git log -1 --pretty=%s)" \
+    && echo "living-docs: commit added to $(basename "$INDEX")"
+else
+  echo "living-docs: overview file not found: $INDEX"
+fi
+exit 0
